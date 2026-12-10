@@ -39,9 +39,12 @@ def load_data(csv_file=None):
             raise FileNotFoundError(f"CSV file not found: {path}")
 
         try:
-            prices = pd.read_csv(path, index_col=0, parse_dates=True)
-        except (pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
-            raise ValueError(f"Could not read CSV file: {path}") from exc
+            prices = pd.read_csv(path, index_col=0)
+            prices.index = pd.to_datetime(prices.index, format="%Y-%m-%d")
+        except (ValueError, pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
+            raise ValueError(
+                f"Could not read CSV file (dates must be YYYY-MM-DD): {path}"
+            ) from exc
         return validate_prices(prices)
 
     rng = np.random.default_rng(42)  # fixed seed: same result on every run
@@ -56,6 +59,10 @@ def load_data(csv_file=None):
 
 
 # ===== 3. RISK AND RETURN METRICS =====
+def daily_risk_free_rate():
+    return (1 + RISK_FREE_RATE) ** (1 / TRADING_DAYS) - 1
+
+
 def compute_metrics(returns):
     if returns is None or returns.empty:
         raise ValueError("Returns cannot be empty.")
@@ -71,11 +78,10 @@ def compute_metrics(returns):
         1 / years,
     ) - 1
     volatility = returns.std() * np.sqrt(TRADING_DAYS)
-    daily_risk_free_rate = RISK_FREE_RATE / TRADING_DAYS
     sharpe = pd.Series(0.0, index=returns.columns)
-    non_zero_volatility = returns.std().replace(0, np.nan).notna()
+    non_zero_volatility = returns.std() > 1e-12  # ignores rounding noise
     sharpe.loc[non_zero_volatility] = (
-        (returns.loc[:, non_zero_volatility] - daily_risk_free_rate).mean()
+        (returns.loc[:, non_zero_volatility] - daily_risk_free_rate()).mean()
         / returns.std()[non_zero_volatility]
         * np.sqrt(TRADING_DAYS)
     )
@@ -100,18 +106,22 @@ def backtest(prices):
     long_ma = prices.rolling(LONG_WINDOW).mean()
     # shift(1): today's signal is only used tomorrow (avoids look-ahead bias)
     position = (short_ma > long_ma).astype(int).shift(1).fillna(0)
-    return prices.pct_change().fillna(0) * position
+    asset_returns = prices.pct_change().fillna(0)
+    # when out of the market, the cash earns the risk-free rate
+    return asset_returns * position + daily_risk_free_rate() * (1 - position)
 
 
 # ===== 5. EXECUTION =====
 def main():
     prices = load_data()
-    returns = prices.pct_change().dropna()
+    strategy_returns = backtest(prices).iloc[LONG_WINDOW:]
+    # same period for both strategies, after the moving averages are available
+    returns = prices.pct_change().iloc[LONG_WINDOW:]
 
     print("\n--- BUY AND HOLD ---")
     print(compute_metrics(returns).to_string())
     print("\n--- MOVING AVERAGE CROSSOVER (no costs or taxes) ---")
-    print(compute_metrics(backtest(prices).iloc[1:].fillna(0)).to_string())
+    print(compute_metrics(strategy_returns).to_string())
     print("\n--- CORRELATION ---")
     print(returns.corr().round(2).to_string())
 

@@ -19,7 +19,7 @@ O programa normaliza os preços para que cada ativo comece em 100, facilitando a
 - Permite carregar preços de um arquivo CSV próprio.
 - Valida os dados de entrada e inclui testes automatizados.
 
-O backtest usa o sinal do dia anterior para calcular o retorno do dia atual, reduzindo o risco de look-ahead bias. Não inclui custos de transação, slippage ou impostos.
+O backtest usa o sinal do dia anterior para calcular o retorno do dia atual, reduzindo o risco de look-ahead bias. Quando está fora do mercado, o caixa rende a taxa livre de risco. As duas estratégias são comparadas no mesmo período, após os primeiros 60 registros. Não inclui custos de transação, slippage ou impostos.
 
 ## Requisitos
 
@@ -37,8 +37,6 @@ Abra um terminal e execute:
 git clone https://github.com/abraaocrvlh42/market_analysis.git
 cd market_analysis
 ```
-
-Se o repositório for privado, autentique-se no GitHub quando solicitado.
 
 ### 2. Criar e ativar um ambiente virtual (recomendado)
 
@@ -118,7 +116,7 @@ Para usar o arquivo, coloque-o na pasta do projeto e altere em `market_analysis.
 CSV_FILE = "prices.csv"
 ```
 
-O CSV precisa ter pelo menos duas linhas de preços. Para executar o backtest com os parâmetros padrão, são necessários mais de 60 registros. As datas devem ser únicas, os preços devem ser numéricos, finitos e maiores que zero, e os dados não podem conter valores ausentes.
+As datas devem estar no formato `AAAA-MM-DD`. O CSV precisa ter pelo menos duas linhas de preços. Para executar o backtest com os parâmetros padrão, são necessários mais de 60 registros. As datas devem ser únicas, os preços devem ser numéricos, finitos e maiores que zero, e os dados não podem conter valores ausentes.
 
 ## Configuração
 
@@ -133,3 +131,7 @@ Os parâmetros podem ser ajustados no início de `market_analysis.py`:
 | `CSV_FILE` | `None` | Caminho para o CSV; `None` usa dados simulados. |
 
 Os dados simulados usam uma seed fixa, portanto são iguais a cada execução.
+
+## Uso de IA
+
+Este projeto foi desenvolvido com o apoio de inteligência artificial.

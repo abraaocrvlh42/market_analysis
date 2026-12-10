@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 
@@ -45,12 +46,44 @@ class MarketAnalysisTests(unittest.TestCase):
             ma.backtest(prices)
 
     def test_backtest_uses_previous_positions(self):
-        index = pd.bdate_range("2026-01-01", periods=ma.LONG_WINDOW + 2)
-        prices = pd.DataFrame({"ASSET": [100.0] * len(index)}, index=index)
-        strategy_returns = ma.backtest(prices)
+        values = [100.0] * ma.LONG_WINDOW + [110.0, 121.0]
+        index = pd.bdate_range("2026-01-01", periods=len(values))
+        result = ma.backtest(pd.DataFrame({"ASSET": values}, index=index))["ASSET"]
 
-        self.assertTrue((strategy_returns == 0).all().all())
+        self.assertAlmostEqual(result.iloc[-2], ma.daily_risk_free_rate())
+        self.assertAlmostEqual(result.iloc[-1], 0.10)
 
+    def test_load_csv_rejects_brazilian_date_format(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "prices.csv"
+            path.write_text("date,ASSET\n01/02/2026,10\n02/02/2026,11\n",
+                            encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                ma.load_data(path)
+
+    def test_compute_metrics_matches_hand_calculation(self):
+        result = ma.compute_metrics(pd.DataFrame({"ASSET": [0.10, -0.10]})).loc["ASSET"]
+
+        self.assertAlmostEqual(result["Annual return %"],
+                               round((0.99 ** 126 - 1) * 100, 2))
+        self.assertAlmostEqual(result["Volatility %"], 224.50)
+        self.assertAlmostEqual(result["Max drawdown %"], -10.0)
+        self.assertAlmostEqual(result["Daily VaR 95% %"], 9.0)
+
+    def test_sharpe_matches_hand_calculation(self):
+        returns = pd.DataFrame({"ASSET": [0.02, 0.0]})
+
+        with patch.object(ma, "RISK_FREE_RATE", 0.0):
+            result = ma.compute_metrics(returns)
+
+        self.assertAlmostEqual(result.loc["ASSET", "Sharpe"], 11.22)
+
+    def test_sharpe_is_zero_without_volatility(self):
+        returns = pd.DataFrame({"ASSET": [ma.daily_risk_free_rate()] * 100})
+
+        self.assertEqual(ma.compute_metrics(returns).loc["ASSET", "Sharpe"], 0.0)
 
 if __name__ == "__main__":
     unittest.main()
+    
