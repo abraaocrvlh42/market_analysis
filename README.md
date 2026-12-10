@@ -4,6 +4,12 @@ Projeto educacional em Python para analisar risco e retorno de ativos financeiro
 
 > Os resultados são apenas para fins educacionais e não constituem recomendação de investimento.
 
+## Exemplo do gráfico
+
+O programa normaliza os preços para que cada ativo comece em 100, facilitando a comparação da evolução ao longo do tempo. A imagem abaixo foi gerada pelo script usando os dados simulados padrão:
+
+![Gráfico de evolução dos preços, base 100](assets/evolution.png)
+
 ## Funcionalidades
 
 - Calcula retorno anualizado, volatilidade anualizada, índice de Sharpe, drawdown máximo e VaR histórico diário de 95%.
